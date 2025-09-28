@@ -1,0 +1,28 @@
+ARG SERVICE_NAME
+FROM maven:3.9.5-openjdk-17 AS build
+
+WORKDIR /app
+
+# Copy parent pom and common module first for better layer caching
+COPY ../pom.xml .
+COPY ../kafka-common/ ./kafka-common/
+
+# Copy service-specific files
+ARG SERVICE_NAME
+COPY . ./${SERVICE_NAME}/
+
+# Build the application
+RUN mvn clean package -DskipTests -pl ${SERVICE_NAME} -am
+
+FROM openjdk:17-jdk-slim
+
+ARG SERVICE_NAME
+WORKDIR /app
+
+# Copy the built jar
+COPY --from=build /app/${SERVICE_NAME}/target/*.jar app.jar
+
+# Expose port (will be overridden by docker-compose)
+EXPOSE 8080
+
+ENTRYPOINT ["java", "-jar", "app.jar"]
